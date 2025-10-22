@@ -272,6 +272,60 @@ sequenceDiagram
 
 ---
 
+## 重要な設計判断
+
+### 1. アクティビティの時系列に基づく日付判定
+
+#### 背景
+Zoomチャットは、親メッセージの表示順序が「アクティビティの時系列」に基づいている：
+- 返信があると、その親メッセージが最新（一番下）に移動する
+- 親メッセージ自体の投稿日時順ではない
+
+#### 判明までの経緯
+- 当初は個々のメッセージの日付で判定していた
+- しかし、古い親メッセージが最新に表示されるため、正確に判定できなかった
+- ログで「最新が取れていない」という問題が発生
+
+#### 設計決定
+日付区切り要素（`[class*="dateIndicator"]`）を使って判定する：
+- 日付区切りは「アクティビティの日付」を表す
+- 最も古い日付区切りが開始日より古い場合、スクロールを停止
+- これにより、アクティビティの時系列を正確に反映
+
+#### 実装
+```javascript
+// ScrollController._checkOldestMessageDate()
+_checkOldestMessageDate(targetDate) {
+  const dateIndicators = document.querySelectorAll('[class*="dateIndicator"]');
+  const oldestIndicator = dateIndicators[0];
+  const parsed = this._parseDateIndicator(oldestIndicator.textContent);
+  return parsed < targetDate;
+}
+```
+
+#### メリット
+1. **正確性**: アクティビティの時系列に基づいた正確な判定
+2. **効率性**: 不要な連続5回チェックを削除（即座に判定）
+3. **保守性**: Zoom仕様に忠実な実装で、将来の変更に強い
+
+### 2. 親メッセージ単位の逐次処理
+
+#### 背景
+Zoomチャットは仮想スクロールを採用しており、DOM外のメッセージは破棄される。
+
+#### 設計決定
+Phase方式を採用：
+1. Phase 1: 全メッセージIDを収集
+2. Phase 2: 各親メッセージを順次処理（スクロール→返信展開→データ収集）
+3. Phase 3: 日付フィルタ適用
+
+#### メリット
+- 歯抜けなく全メッセージを確実に取得
+- 仮想スクロールに対応
+- 処理の進捗が明確
+
+---
+
 ## 拡張ポイント
 
 ### 将来の拡張例

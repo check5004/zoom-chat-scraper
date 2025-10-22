@@ -24,24 +24,43 @@ class ReplyScraper {
   
   /**
    * メッセージグループ内の返信展開ボタンをクリック
+   * 既に展開済みの場合はスキップ
    * @param {Element} messageGroupElement - [data-main-msg-id]要素
-   * @returns {Promise<boolean>} - 返信が展開されたか
+   * @returns {Promise<boolean>} - 返信が展開されたか（または既に展開済み）
    */
   async expandReplies(messageGroupElement) {
     try {
+      // 既に返信が表示されているかチェック
+      const existingReplies = messageGroupElement.querySelectorAll('[data-is-reply="true"]');
+      
       // 返信展開ボタンを探す
       const replyButton = messageGroupElement.querySelector('[data-testid="toggle_reply_btn"]');
       
       if (!replyButton) {
-        // 返信がない場合
+        // ボタンがない場合
+        if (existingReplies.length > 0) {
+          // 既に展開済み
+          return true;
+        }
+        // 返信がない
         return false;
       }
       
-      // ボタンをクリック
-      replyButton.click();
+      // ボタンのテキストから判断（折りたたむボタンなら既に展開済み）
+      const buttonText = replyButton.textContent.trim();
+      const isCollapsed = buttonText.includes('返信') || buttonText.includes('reply') || buttonText.includes('replies');
       
-      // DOM更新を待機
-      await this._wait(this._waitTime);
+      if (!isCollapsed && existingReplies.length > 0) {
+        // 既に展開済み（返信が表示されている）
+        return true;
+      }
+      
+      // 展開が必要な場合のみクリック
+      if (isCollapsed) {
+        replyButton.click();
+        // DOM更新を待機
+        await this._wait(this._waitTime);
+      }
       
       return true;
     } catch (error) {

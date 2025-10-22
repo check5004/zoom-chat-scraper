@@ -129,6 +129,24 @@ class TimeStamp {
         return date;
       }
       
+      // "9:50 午前" パターン（日付部分なし、今日と仮定）
+      const timeOnlyMatch = cleanText.match(/^(\d{1,2}):(\d{2})\s*(午前|午後|AM|PM)$/);
+      if (timeOnlyMatch) {
+        const hour = parseInt(timeOnlyMatch[1]);
+        const minute = parseInt(timeOnlyMatch[2]);
+        const isPM = timeOnlyMatch[3] === '午後' || timeOnlyMatch[3] === 'PM';
+        
+        const date = new Date(now);
+        date.setHours(isPM && hour !== 12 ? hour + 12 : (hour === 12 && !isPM ? 0 : hour));
+        date.setMinutes(minute);
+        date.setSeconds(0);
+        date.setMilliseconds(0);
+        
+        // もし推定した時刻が未来なら、昨日の可能性もある
+        // ただし、チャットの文脈では今日として扱うのが自然
+        return date;
+      }
+      
       // パースできない場合はnull
       console.warn(`⚠️ タイムスタンプのパースに失敗: "${text}"`);
       return null;

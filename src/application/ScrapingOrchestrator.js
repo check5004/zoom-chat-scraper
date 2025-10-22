@@ -26,7 +26,66 @@ class ScrapingOrchestrator {
   }
   
   /**
-   * スクレイピングを実行
+   * 待機
+   * @private
+   * @param {number} ms - 待機時間（ミリ秒）
+   * @returns {Promise<void>}
+   */
+  async _wait(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  }
+  
+  /**
+   * 現在表示されているメッセージを収集
+   * @private
+   * @param {ChatThread} chatThread - 収集先のChatThread
+   * @param {Set<string>} collectedIds - 既に収集済みのメッセージIDのSet
+   */
+  async _collectVisibleMessages(chatThread, collectedIds) {
+    const messageGroups = document.querySelectorAll('[data-main-msg-id]');
+    let newCount = 0;
+    
+    for (let i = 0; i < messageGroups.length; i++) {
+      const group = messageGroups[i];
+      
+      try {
+        // メインメッセージをスクレイピング
+        const mainMessageElement = group.querySelector('[data-testid="message_main"]');
+        const message = MessageScraper.scrapeMessage(mainMessageElement);
+        
+        if (!message) {
+          continue;
+        }
+        
+        // 重複チェック
+        if (collectedIds.has(message.messageId)) {
+          continue;
+        }
+        
+        // 返信をスクレイピング
+        const replyElements = MessageScraper.getReplyElements(group);
+        
+        for (const replyElement of replyElements) {
+          const reply = MessageScraper.scrapeReply(replyElement, message.messageId);
+          if (reply) {
+            message.addReply(reply);
+          }
+        }
+        
+        // ChatThreadに追加
+        chatThread.addMessage(message);
+        collectedIds.add(message.messageId);
+        newCount++;
+      } catch (error) {
+        console.error(`Failed to scrape message group ${i}:`, error);
+      }
+    }
+    
+    console.log(`   収集完了: ${newCount}件の新規メッセージ（合計: ${chatThread.messages.length}件）`);
+  }
+  
+  /**
+   * スクレイピングを実行（親メッセージ単位の逐次処理）
    * @param {Date|null} startDate - 開始日時（nullの場合は全件）
    * @returns {Promise<{success: boolean, chatThread: ChatThread|null, error: string|null}>}
    */
@@ -37,44 +96,65 @@ class ScrapingOrchestrator {
       const channelName = MessageScraper.getChannelName();
       const chatThread = new ChatThread(channelName);
       
-      // Phase 2: 最上部までスクロール
-      this._notifyProgress('scroll_top', '最上部までスクロール中...');
+      // Phase 2: 全メッセージIDを収集
+      this._notifyProgress('collect_ids', 'メッセージID一覧を収集中...');
       
-      const scrollResult = await this._scrollController.scrollToTop((current, total) => {
-        this._notifyProgress('scroll_top', `スクロール中... (${current}/${total}px)`, current, total);
-      });
+      const idResult = await this._scrollController.collectAllMessageIds((phase, count, current, total) => {
+        if (phase === 'scroll_up') {
+          this._notifyProgress('collect_ids', `ID収集中（上方向）: ${count}件`, current, total);
+        } else {
+          this._notifyProgress('collect_ids', `ID収集中（下方向）: ${count}件`, current, total);
+        }
+      }, startDate);
       
-      this._notifyProgress('scroll_top', `スクロール完了 (${scrollResult.messagesLoaded}件の古いメッセージを読み込み)`);
+      const messageIds = idResult.messageIds;
+      this._notifyProgress('collect_ids', `ID収集完了: ${messageIds.length}件の親メッセージ`);
       
-      // Phase 3: 返信を展開
-      this._notifyProgress('expand_replies', '返信を展開中...');
+      if (messageIds.length === 0) {
+        throw new Error('メッセージが見つかりませんでした');
+      }
       
-      const expandResult = await this._replyScraper.expandAllReplies((current, total) => {
-        this._notifyProgress('expand_replies', `返信を展開中... (${current}/${total})`, current, total);
-      });
+      // Phase 3: 各親メッセージを順次処理
+      this._notifyProgress('process_messages', '各メッセージを順次処理中...');
       
-      this._notifyProgress('expand_replies', `返信展開完了 (${expandResult.totalExpanded}個のスレッド、${expandResult.totalReplies}件の返信)`);
+      let successCount = 0;
+      let skipCount = 0;
       
-      // Phase 4: データ収集
-      this._notifyProgress('scrape_data', 'メッセージデータを収集中...');
-      
-      const messageGroups = document.querySelectorAll('[data-main-msg-id]');
-      
-      for (let i = 0; i < messageGroups.length; i++) {
-        const group = messageGroups[i];
+      for (let i = 0; i < messageIds.length; i++) {
+        const messageId = messageIds[i];
         
         try {
-          // メインメッセージをスクレイピング
-          const mainMessageElement = group.querySelector('[data-testid="message_main"]');
-          const message = MessageScraper.scrapeMessage(mainMessageElement);
+          // 3-1: メッセージをDOM上に復元
+          const scrollResult = await this._scrollController.scrollToMessageId(messageId, 5);
+          
+          if (!scrollResult.success) {
+            console.warn(`⚠️ メッセージ ${messageId} をスキップ (DOM復元失敗)`);
+            skipCount++;
+            continue;
+          }
+          
+          // 3-2: メッセージグループを取得
+          const messageGroup = scrollResult.element.closest('[data-main-msg-id]');
+          if (!messageGroup) {
+            console.warn(`⚠️ メッセージ ${messageId} のグループが見つかりません`);
+            skipCount++;
+            continue;
+          }
+          
+          // 3-3: 返信を展開
+          await this._replyScraper.expandReplies(messageGroup);
+          
+          // 3-4: データ収集
+          const message = MessageScraper.scrapeMessage(scrollResult.element);
           
           if (!message) {
+            console.warn(`⚠️ メッセージ ${messageId} のスクレイピング失敗`);
+            skipCount++;
             continue;
           }
           
           // 返信をスクレイピング
-          const replyElements = MessageScraper.getReplyElements(group);
-          
+          const replyElements = MessageScraper.getReplyElements(messageGroup);
           for (const replyElement of replyElements) {
             const reply = MessageScraper.scrapeReply(replyElement, message.messageId);
             if (reply) {
@@ -84,19 +164,25 @@ class ScrapingOrchestrator {
           
           // ChatThreadに追加
           chatThread.addMessage(message);
+          successCount++;
           
           // 進捗通知
-          if ((i + 1) % 10 === 0 || i === messageGroups.length - 1) {
-            this._notifyProgress('scrape_data', `メッセージを収集中... (${i + 1}/${messageGroups.length})`, i + 1, messageGroups.length);
+          if ((i + 1) % 5 === 0 || i === messageIds.length - 1) {
+            this._notifyProgress('process_messages', 
+              `処理中: ${i + 1}/${messageIds.length} (成功: ${successCount}, スキップ: ${skipCount})`,
+              i + 1, messageIds.length);
           }
+          
         } catch (error) {
-          console.error(`Failed to scrape message group ${i}:`, error);
+          console.error(`メッセージ ${messageId} の処理中にエラー:`, error);
+          skipCount++;
         }
       }
       
-      this._notifyProgress('scrape_data', `データ収集完了 (${chatThread.messages.length}件のメッセージ)`);
+      this._notifyProgress('process_messages', 
+        `処理完了: ${successCount}件成功, ${skipCount}件スキップ`);
       
-      // Phase 5: 日付フィルタ
+      // Phase 4: 日付フィルタ
       let filteredThread = chatThread;
       
       if (startDate) {
@@ -109,7 +195,7 @@ class ScrapingOrchestrator {
         this._notifyProgress('filter_date', `フィルタ完了 (${filteredCount}/${originalCount}件のメッセージ)`);
       }
       
-      // Phase 6: 統計情報
+      // Phase 5: 統計情報
       const stats = filteredThread.getStatistics();
       this._notifyProgress('complete', 
         `スクレイピング完了！ メッセージ: ${stats.totalMessages}件, 返信: ${stats.totalReplies}件, 画像: ${stats.totalImages}件`
