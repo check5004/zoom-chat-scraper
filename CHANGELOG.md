@@ -4,6 +4,25 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.1.2] - 2025-10-22
+
+### 🐛 Fixed
+- **日付フィルタの修正**: ユーザーが指定した日付範囲が正しく適用されない問題を修正
+  - タイムスタンプのパース処理を強化（カッコ付きフォーマットに対応）
+  - 年の推定ロジックを改善（未来の月は前年として扱う）
+  - 曜日パターン（「月, 1:18 午後」）のパース実装
+  - 12時の扱いを修正（午前12時 = 0時、午後12時 = 12時）
+  - パースできないタイムスタンプはフィルタで除外するように変更
+
+### 📝 Improved
+- パース失敗時に警告ログを出力してデバッグを容易に
+- タイムスタンプのパース精度向上
+- 日付フィルタの動作がより直感的に
+
+### 🔍 Technical Details
+- `TimeStamp._parseDate()`: カッコ除去、年推定、曜日パースを追加
+- `TimeStamp.isAfter()`: パース失敗時はfalseを返すように変更（以前はtrue）
+
 ## [1.1.1] - 2025-10-22
 
 ### 🐛 Fixed
