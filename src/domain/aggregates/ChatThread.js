@@ -137,13 +137,30 @@ class ChatThread {
   
   /**
    * 日付別にメッセージをグループ化
+   * parsedDateがある場合はそれを使用し、ない場合はrawTextから日付部分を抽出
    * @returns {Map<string, Array<Message>>}
    */
   groupByDate() {
     const groups = new Map();
     
     this._messages.forEach(message => {
-      const dateKey = message.timestamp.rawText.split(',')[0].trim();
+      let dateKey;
+      
+      // parsedDateがある場合は日付部分のみを抽出
+      if (message.timestamp.parsedDate) {
+        const date = message.timestamp.parsedDate;
+        const month = date.getMonth() + 1;
+        const day = date.getDate();
+        dateKey = `${month}月 ${day}`;
+      } else {
+        // パースできない場合はrawTextから日付部分を抽出
+        // "10月 15, 3:11 午後" → "10月 15"
+        // "Yesterday, 9:24 午前" → "Yesterday"
+        // "9:50 午前" → "9:50 午前" (日付部分なし)
+        const parts = message.timestamp.rawText.split(',');
+        dateKey = parts[0].trim();
+      }
+      
       if (!groups.has(dateKey)) {
         groups.set(dateKey, []);
       }
@@ -200,7 +217,19 @@ class ChatThread {
     
     this._messages.forEach(msg => {
       senders.add(msg.sender);
-      dates.add(msg.timestamp.rawText.split(',')[0].trim());
+      
+      // parsedDateがある場合は日付形式を統一
+      let dateKey;
+      if (msg.timestamp.parsedDate) {
+        const date = msg.timestamp.parsedDate;
+        const month = date.getMonth() + 1;
+        const day = date.getDate();
+        dateKey = `${month}月 ${day}`;
+      } else {
+        // パースできない場合はrawTextから日付部分を抽出
+        dateKey = msg.timestamp.rawText.split(',')[0].trim();
+      }
+      dates.add(dateKey);
       
       msg.replies.forEach(reply => {
         senders.add(reply.sender);

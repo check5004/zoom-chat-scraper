@@ -12,6 +12,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - 日付区切りが指定開始日より古い場合、即座にスクロールを停止（不要な連続5回チェックを削除）
   - これにより、返信で更新されたメッセージが最新に移動する仕様に正しく対応
 
+- **日付グルーピングの改善**: Markdownセクション名と統計情報の日付範囲を統一
+  - `parsedDate`から統一された日付形式（"10月 15"）を生成
+  - "9:50 午前" や "11:00 午前" などの時刻のみの表記が混入しないように修正
+  - 統計情報の日付範囲が正確で読みやすい形式になった
+
 ### ✨ Improved
 - **タイムスタンプのパース機能を強化**
   - "9:50 午前" のような日付部分がないフォーマットに対応（今日の時刻として扱う）
@@ -22,6 +27,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - `ScrollController._checkOldestMessageDate()`: メッセージ個別チェックから日付区切りチェックに変更
 - `ScrollController._parseDateIndicator()`: 日付区切り専用のパース関数を追加
 - `TimeStamp._parseDate()`: 時刻のみのフォーマット（"HH:MM 午前/午後"）に対応
+- `ChatThread.groupByDate()`: `parsedDate`を優先して統一された日付形式を生成
+- `ChatThread.getStatistics()`: `parsedDate`を優先して統一された日付形式を生成
 - スクロール停止判定を簡素化（連続カウント削除、即座に判定）
 
 ## [2.0.0] - 2025-10-22
