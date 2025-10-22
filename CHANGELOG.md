@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.1.1] - 2025-10-22
+
+### 🐛 Fixed
+- **スクロール制御の改善**: 古いメッセージの読み込みが不完全だった問題を修正
+  - 待機時間を延長: 1000ms → 1500ms（ScrollController）、800ms → 1000ms（ReplyScraper）
+  - 最上部到達後も新しいメッセージが読み込まれるまで待機するように改善
+  - 連続3回新しいメッセージが読み込まれなかった場合に終了判定
+  - scrollHeightの変化も監視して読み込み完了を正確に判定
+  - 最大イテレーション数を100 → 200に増加
+
+### 📝 Improved
+- スクロール進捗のログをより詳細に表示
+- 読み込み状況をリアルタイムで確認可能に
+
 ## [1.1.0] - 2025-10-22
 
 ### ✨ Added

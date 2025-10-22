@@ -6,10 +6,10 @@
  */
 class ScrollController {
   /**
-   * @param {number} [waitTime=1000] - スクロール後の待機時間（ミリ秒）
+   * @param {number} [waitTime=1500] - スクロール後の待機時間（ミリ秒）
    * @param {number} [scrollStep=3000] - 1回のスクロール量（ピクセル）
    */
-  constructor(waitTime = 1000, scrollStep = 3000) {
+  constructor(waitTime = 1500, scrollStep = 3000) {
     this._waitTime = waitTime;
     this._scrollStep = scrollStep;
     this._scrollContainer = null;
@@ -70,44 +70,85 @@ class ScrollController {
       return { success: false, messagesLoaded: 0 };
     }
     
+    console.log('📜 最上部までスクロールを開始します...');
+    
     let previousMessageCount = document.querySelectorAll('[data-testid="message_main"]').length;
     let totalMessagesLoaded = 0;
-    const maxIterations = 100; // 無限ループ防止
+    const maxIterations = 200; // 無限ループ防止（増やした）
+    let noNewMessagesCount = 0; // 新しいメッセージが読み込まれなかった回数
+    const maxNoNewMessages = 3; // これ以上連続で読み込まれなかったら終了
+    
+    // まず一番上までスクロール
+    container.scrollTop = 0;
+    await this._wait(2000); // 最初は長めに待機
+    
+    console.log(`   初期メッセージ数: ${previousMessageCount}`);
     
     for (let i = 0; i < maxIterations; i++) {
-      const state = this.getScrollState();
+      const beforeScrollTop = container.scrollTop;
+      const beforeScrollHeight = container.scrollHeight;
+      const beforeMessageCount = document.querySelectorAll('[data-testid="message_main"]').length;
       
-      if (state.isAtTop) {
-        // 最上部に到達
-        break;
-      }
+      // 一番上に強制的にスクロール
+      container.scrollTop = 0;
       
-      // 上にスクロール
-      container.scrollTop = Math.max(0, container.scrollTop - this._scrollStep);
+      // 待機（遅延読み込みを待つ）- 長めに設定
+      await this._wait(1500);
       
-      // 待機（DOMの更新を待つ）
-      await this._wait(this._waitTime);
-      
-      // 新しいメッセージが読み込まれたか確認
+      // 変化をチェック
+      const afterScrollTop = container.scrollTop;
+      const afterScrollHeight = container.scrollHeight;
       const currentMessageCount = document.querySelectorAll('[data-testid="message_main"]').length;
-      const loaded = currentMessageCount - previousMessageCount;
+      const loaded = currentMessageCount - beforeMessageCount;
       
       if (loaded > 0) {
+        // 新しいメッセージが読み込まれた
         totalMessagesLoaded += loaded;
         previousMessageCount = currentMessageCount;
+        noNewMessagesCount = 0; // カウンターをリセット
+        
+        console.log(`   📥 ${loaded}件の古いメッセージを読み込みました (合計: ${currentMessageCount}件)`);
+      } else {
+        // 新しいメッセージが読み込まれなかった
+        noNewMessagesCount++;
+        
+        console.log(`   ⏳ 新しいメッセージなし (${noNewMessagesCount}/${maxNoNewMessages})`);
+      }
+      
+      // scrollHeightが変化していれば、まだ読み込める可能性がある
+      if (afterScrollHeight > beforeScrollHeight) {
+        noNewMessagesCount = 0;
+        console.log(`   📏 スクロール高さが増加: ${beforeScrollHeight}px → ${afterScrollHeight}px`);
       }
       
       // 進捗通知
       if (onProgress) {
-        const newState = this.getScrollState();
-        onProgress(newState.scrollTop, newState.scrollHeight);
+        onProgress(afterScrollTop, afterScrollHeight);
       }
       
-      // スクロールが動かない場合は終了
-      if (i > 0 && state.scrollTop === this.getScrollState().scrollTop) {
+      // 連続で新しいメッセージが読み込まれなかったら終了
+      if (noNewMessagesCount >= maxNoNewMessages) {
+        console.log(`   ✅ これ以上古いメッセージはありません`);
         break;
       }
+      
+      // scrollTopが0で、scrollHeightも変わらず、メッセージも増えていなければ完了
+      if (afterScrollTop === 0 && 
+          afterScrollHeight === beforeScrollHeight && 
+          loaded === 0 && 
+          i > 3) {
+        // 念のためもう一度だけ待機して確認
+        await this._wait(2000);
+        const finalMessageCount = document.querySelectorAll('[data-testid="message_main"]').length;
+        if (finalMessageCount === currentMessageCount) {
+          console.log(`   ✅ 最上部到達を確認しました`);
+          break;
+        }
+      }
     }
+    
+    const finalMessageCount = document.querySelectorAll('[data-testid="message_main"]').length;
+    console.log(`📜 スクロール完了: 合計 ${finalMessageCount}件のメッセージ (新規読み込み: ${totalMessagesLoaded}件)`);
     
     return { success: true, messagesLoaded: totalMessagesLoaded };
   }

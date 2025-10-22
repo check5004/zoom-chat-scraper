@@ -6,9 +6,9 @@
  */
 class ReplyScraper {
   /**
-   * @param {number} [waitTime=800] - DOM更新待機時間（ミリ秒）
+   * @param {number} [waitTime=1000] - DOM更新待機時間（ミリ秒）
    */
-  constructor(waitTime = 800) {
+  constructor(waitTime = 1000) {
     this._waitTime = waitTime;
   }
   

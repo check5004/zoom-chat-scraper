@@ -278,19 +278,43 @@ Figmaの設計依頼を課題登録しました。
 
 ## 💡 ヒント
 
-### より速く実行したい場合
+### より多くの古いメッセージを確実に取得したい場合
 
-`src/infrastructure/dom/ScrollController.js` と `ReplyScraper.js` の待機時間を短縮:
+待機時間を長くすると、より確実に古いメッセージを読み込めます:
 
 ```javascript
 // ScrollController.js
-constructor(waitTime = 500, scrollStep = 3000) // デフォルト: 1000
+constructor(waitTime = 2000, scrollStep = 3000) // デフォルト: 1500
 
 // ReplyScraper.js  
-constructor(waitTime = 400) // デフォルト: 800
+constructor(waitTime = 1500) // デフォルト: 1000
 ```
 
-※ただし、読み込みが追いつかない可能性があります
+※ただし、スクレイピング時間が長くなります
+
+### より速く実行したい場合
+
+待機時間を短縮できますが、古いメッセージの取得漏れが発生する可能性があります:
+
+```javascript
+// ScrollController.js
+constructor(waitTime = 1000, scrollStep = 3000) // デフォルト: 1500
+
+// ReplyScraper.js  
+constructor(waitTime = 700) // デフォルト: 1000
+```
+
+※読み込みが追いつかない可能性があるため、非推奨
+
+### スクロール進捗を確認したい場合
+
+コンソールに詳細なログが表示されます:
+- `📜 最上部までスクロールを開始します...`
+- `📥 X件の古いメッセージを読み込みました`
+- `⏳ 新しいメッセージなし (X/3)`
+- `✅ これ以上古いメッセージはありません`
+
+これらのログで進捗を確認できます
 
 ### 特定の期間だけ取得したい場合
 
