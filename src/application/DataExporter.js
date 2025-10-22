@@ -23,11 +23,64 @@ class DataExporter {
   }
   
   /**
-   * ChatThreadをエクスポート
+   * ChatThreadをエクスポート（ZIPファイル）
    * @param {ChatThread} chatThread
    * @returns {Promise<{success: boolean, error: string|null}>}
    */
   async export(chatThread) {
+    try {
+      // ステップ1: 画像のダウンロード
+      this._notifyProgress('download_images', '画像をダウンロード中...');
+      
+      const totalImages = chatThread.getTotalImageCount();
+      
+      const downloadedCount = await ImageDownloader.downloadAllImagesInThread(
+        chatThread,
+        (current, total) => {
+          this._notifyProgress('download_images', `画像をダウンロード中... (${current}/${total})`, current, total);
+        }
+      );
+      
+      this._notifyProgress('download_images', `画像ダウンロード完了 (${downloadedCount}/${totalImages}件)`);
+      
+      // ステップ2: ファイル名の生成
+      this._notifyProgress('prepare_zip', 'ZIPファイルを準備中...');
+      
+      // タイムスタンプを生成
+      const now = new Date();
+      const timestamp = now.toISOString()
+        .replace(/[:.]/g, '-')
+        .replace('T', '_')
+        .slice(0, 19);
+      const baseFilename = `zoom-chat_${timestamp}`;
+      
+      // ステップ3: ZIPファイルとしてダウンロード
+      this._notifyProgress('create_zip', 'ZIPファイルを作成中...');
+      
+      await FileDownloader.downloadChatThreadAsZip(chatThread, baseFilename);
+      
+      this._notifyProgress('complete', 'エクスポート完了！');
+      
+      return {
+        success: true,
+        error: null
+      };
+    } catch (error) {
+      console.error('Export failed:', error);
+      return {
+        success: false,
+        error: error.message
+      };
+    }
+  }
+  
+  /**
+   * ChatThreadを個別ファイルとしてエクスポート（非推奨）
+   * @deprecated ZIPエクスポートを推奨
+   * @param {ChatThread} chatThread
+   * @returns {Promise<{success: boolean, error: string|null}>}
+   */
+  async exportAsIndividualFiles(chatThread) {
     try {
       // ステップ1: 画像のダウンロード
       this._notifyProgress('download_images', '画像をダウンロード中...');
