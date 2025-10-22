@@ -70,7 +70,7 @@ Zoom Chat Scraper - Build Script
 ✅ 準備完了！
 
 次のステップ:
-1. Zoomチャットを開く
+1. **Webブラウザ版のZoomチャットを開く**
 2. Chromeデベロッパーツール (F12) を開く
 3. コンソールタブに移動
 4. Ctrl+V (macOS: Cmd+V) でペースト
@@ -80,9 +80,9 @@ Zoom Chat Scraper - Build Script
 ============================================================
 ```
 
-### 3️⃣ Zoomチャットを開く
+### 3️⃣ Webブラウザ版のZoomチャットを開く
 
-1. Chromeブラウザで https://app.zoom.us を開く
+1. Chromeブラウザで **Webブラウザ版のZoom** (https://app.zoom.us) を開く
 2. ログイン
 3. 左サイドバーから「チームチャット」を選択
 4. スクレイピングしたいチャンネルを開く
